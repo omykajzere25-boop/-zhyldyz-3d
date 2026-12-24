@@ -1,9 +1,9 @@
 // 3D LAB — 3D-принтер. Origin: центр основания (y = 0).
-// Файл 3d-printer-light.glb должен лежать рядом с этим модулем.
+// Модель public/assets/models/3d-printer-light.glb раздаётся по пути /assets/models/3d-printer-light.glb.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-export function create3DPrinter(url = new URL('./3d-printer-light.glb', import.meta.url).href) {
+export function create3DPrinter(url = '/assets/models/3d-printer-light.glb') {
   const group = new THREE.Group();
   group.name = 'printer3D';
 

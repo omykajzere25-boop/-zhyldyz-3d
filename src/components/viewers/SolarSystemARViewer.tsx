@@ -1,7 +1,6 @@
 import '@google/model-viewer';
 import {
   AlertCircle,
-  Box,
   Info,
   Maximize2,
   Minimize2,
@@ -17,7 +16,7 @@ import { toggleElementFullscreen } from '../../utils/webgl';
 const DEFAULT_MODEL_URL = '/assets/models/3d-printer-light.glb';
 const DEFAULT_MODEL_NAME = '3d-printer-light.glb';
 
-type AssetStatus = 'checking' | 'ready' | 'missing' | 'error';
+type AssetStatus = 'ready' | 'error';
 
 export function SolarSystemARViewer() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -25,50 +24,42 @@ export function SolarSystemARViewer() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const objectUrlRef = useRef<string | null>(null);
 
-  const [assetStatus, setAssetStatus] = useState<AssetStatus>('checking');
-  const [modelSrc, setModelSrc] = useState<string | null>(null);
+  const [assetStatus, setAssetStatus] = useState<AssetStatus>('ready');
+  const [modelSrc, setModelSrc] = useState<string>(DEFAULT_MODEL_URL);
   const [modelLabel, setModelLabel] = useState<string>(DEFAULT_MODEL_NAME);
+  const [isCustomFile, setIsCustomFile] = useState(false);
   const [isModelLoaded, setIsModelLoaded] = useState(false);
   const [arFeedback, setArFeedback] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
-  const checkDefaultAsset = useCallback(async () => {
-    setAssetStatus('checking');
+  const resetToDefaultModel = useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    setModelSrc(DEFAULT_MODEL_URL);
+    setModelLabel(DEFAULT_MODEL_NAME);
+    setIsCustomFile(false);
+    setAssetStatus('ready');
     setIsModelLoaded(false);
     setArFeedback(null);
-    try {
-      const res = await fetch(DEFAULT_MODEL_URL, { method: 'HEAD' });
-      const contentType = res.headers.get('content-type') || '';
-      // Vite SPA returns index.html with 200 for missing static files, so verify it's not HTML
-      if (res.ok && !contentType.includes('text/html')) {
-        setModelSrc(DEFAULT_MODEL_URL);
-        setModelLabel(DEFAULT_MODEL_NAME);
-        setAssetStatus('ready');
-      } else {
-        setModelSrc(null);
-        setAssetStatus('missing');
-      }
-    } catch {
-      setModelSrc(null);
-      setAssetStatus('missing');
-    }
+    setRetryCount((c) => c + 1);
   }, []);
 
   useEffect(() => {
-    void checkDefaultAsset();
     return () => {
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
       }
     };
-  }, [checkDefaultAsset]);
+  }, []);
 
-  // Attach official model-viewer lifecycle events
+  // Attach official model-viewer lifecycle events (and handle already-cached loads)
   useEffect(() => {
     const el = viewerRef.current;
     if (!el || !modelSrc) return;
 
-    setIsModelLoaded(false);
     const onLoad = () => {
       setIsModelLoaded(true);
       setAssetStatus('ready');
@@ -78,13 +69,19 @@ export function SolarSystemARViewer() {
       setAssetStatus('error');
     };
 
+    if (el.loaded) {
+      onLoad();
+    } else {
+      setIsModelLoaded(false);
+    }
+
     el.addEventListener('load', onLoad);
     el.addEventListener('error', onError);
     return () => {
       el.removeEventListener('load', onLoad);
       el.removeEventListener('error', onError);
     };
-  }, [modelSrc]);
+  }, [modelSrc, retryCount]);
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -104,6 +101,7 @@ export function SolarSystemARViewer() {
     objectUrlRef.current = blobUrl;
     setModelSrc(blobUrl);
     setModelLabel(file.name);
+    setIsCustomFile(true);
     setAssetStatus('ready');
     setIsModelLoaded(false);
     setArFeedback(null);
@@ -200,66 +198,27 @@ export function SolarSystemARViewer() {
             isFullscreen ? 'flex-1 min-h-0' : 'h-[360px] sm:h-[440px]'
           }`}
         >
-          {assetStatus === 'checking' && (
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 text-slate-300">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-violet-500/30 border-t-cyan-400" />
-              <p className="text-[13px] font-medium">{DEFAULT_MODEL_NAME} файлы тексерілуде...</p>
-            </div>
-          )}
-
-          {assetStatus === 'missing' && (
-            <div className="flex h-full w-full flex-col items-center justify-center px-6 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-violet-400/30 bg-violet-500/15 text-cyan-300 shadow-[0_0_24px_rgba(124,58,237,0.28)]">
-                <Box className="h-7 w-7" />
-              </div>
-              <h3 className="mt-4 font-display text-[18px] font-semibold text-white">
-                {DEFAULT_MODEL_NAME} файлы әлі қосылмаған
-              </h3>
-              <p className="mt-2 max-w-md text-[13.5px] leading-[1.6] text-slate-300">
-                Бұл бөлімде <code className="font-mono-tabular text-[12px] bg-white/[0.08] px-1.5 py-0.5 rounded border border-white/10 text-cyan-200">3d-printer.js</code> модулі мен Google <code className="font-mono-tabular text-[12px] bg-white/[0.08] px-1.5 py-0.5 rounded border border-white/10 text-cyan-200">&lt;model-viewer&gt;</code> дайын тұр. <code className="font-mono-tabular text-[12px] bg-white/[0.08] px-1.5 py-0.5 rounded border border-white/10 text-cyan-200">3d-printer.js</code> ішінде тек жүктегіш код бар — нақты 3D модельді көру үшін <code className="font-mono-tabular text-[12px] bg-white/[0.08] px-1.5 py-0.5 rounded border border-white/10 text-cyan-200">public/assets/models/{DEFAULT_MODEL_NAME}</code> файлын орналастырыңыз немесе төмендегі батырма арқылы таңдаңыз.
-              </p>
-
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="btn-spatial-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[13.5px] font-semibold whitespace-nowrap"
-                >
-                  <Upload className="h-4 w-4" />
-                  <span>GLB файлды таңдау</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void checkDefaultAsset()}
-                  className="btn-spatial-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-[13.5px] font-medium whitespace-nowrap"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  <span>Қайта тексеру</span>
-                </button>
-              </div>
-            </div>
-          )}
-
           {assetStatus === 'error' && (
             <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
               <AlertCircle className="h-8 w-8 text-rose-400" />
               <p className="max-w-sm text-[14px] font-medium text-slate-200">
-                3D модельді оқу кезінде қате шықты. Жарамды .glb / .gltf файлы екенін тексеріңіз.
+                3D модельді оқу кезінде қате шықты. Қайта жүктеп көріңіз немесе басқа .glb / .gltf файлын таңдаңыз.
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="btn-spatial-primary rounded-xl px-4 py-2 text-[13px] font-semibold"
+                  onClick={resetToDefaultModel}
+                  className="btn-spatial-primary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[13px] font-semibold"
                 >
-                  Басқа GLB таңдау
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Қайта жүктеу</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => void checkDefaultAsset()}
+                  onClick={() => fileInputRef.current?.click()}
                   className="btn-spatial-secondary rounded-xl px-4 py-2 text-[13px] font-medium"
                 >
-                  Қайта тексеру
+                  Басқа GLB таңдау
                 </button>
               </div>
             </div>
@@ -268,6 +227,7 @@ export function SolarSystemARViewer() {
           {modelSrc && assetStatus !== 'error' && (
             <>
               <model-viewer
+                key={`${modelSrc}-${retryCount}`}
                 ref={viewerRef}
                 src={modelSrc}
                 alt="3D-принтердің үш өлшемді моделі"
@@ -313,14 +273,23 @@ export function SolarSystemARViewer() {
               <span>AR режимінде көру</span>
             </button>
 
-            {modelSrc && (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="btn-spatial-secondary inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[13px] font-medium whitespace-nowrap"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>Басқа GLB</span>
+            </button>
+
+            {isCustomFile && (
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
+                onClick={resetToDefaultModel}
                 className="btn-spatial-secondary inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-[13px] font-medium whitespace-nowrap"
               >
-                <Upload className="h-3.5 w-3.5" />
-                <span>Басқа GLB</span>
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>3D-принтерге оралу</span>
               </button>
             )}
           </div>

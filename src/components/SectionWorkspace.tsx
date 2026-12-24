@@ -424,7 +424,15 @@ export function SectionWorkspace({
             {modelingMode === 'viewer' ? (
               <ModelViewer3D
                 initialModel="cube"
-                allowedModels={['cube', 'sphere', 'cylinder', 'cone', 'camera', 'vr-headset']}
+                allowedModels={[
+                  'cube',
+                  'sphere',
+                  'cylinder',
+                  'cone',
+                  'camera',
+                  'vr-headset',
+                  '3d-printer',
+                ]}
               />
             ) : (
               <JumpStart3DEmbed />

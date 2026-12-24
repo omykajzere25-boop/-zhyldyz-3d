@@ -3,6 +3,7 @@ import type { DetailedHTMLProps, HTMLAttributes } from 'react';
 export interface ModelViewerElement extends HTMLElement {
   src?: string;
   ar?: boolean;
+  loaded?: boolean;
   canActivateAR?: boolean;
   activateAR?: () => Promise<void>;
   resetTurntableRotation?: () => void;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { create3DPrinter } from '../3d/3d-printer.js';
 import { createPanoramicCamera } from '../3d/camera.js';
 import { createCone, createCube, createCylinder, createSphere } from '../3d/shapes.js';
 import { createVRHeadset } from '../3d/vr-headset.js';
@@ -13,7 +14,14 @@ import {
   toggleElementFullscreen,
 } from '../../utils/webgl';
 
-export type LabModelId = 'cube' | 'sphere' | 'cylinder' | 'cone' | 'camera' | 'vr-headset';
+export type LabModelId =
+  | 'cube'
+  | 'sphere'
+  | 'cylinder'
+  | 'cone'
+  | 'camera'
+  | 'vr-headset'
+  | '3d-printer';
 
 interface ModelPreset {
   id: LabModelId;
@@ -101,6 +109,18 @@ const MODEL_PRESETS: ModelPreset[] = [
     shadowScale: 2.5,
     shadowY: -0.45,
   },
+  {
+    id: '3d-printer',
+    label: '3D-принтер',
+    description: 'Экструдері, баспа үстелі және рамасы бар нақты 3D-принтердің GLB моделі.',
+    sourceFile: '3d-printer-light.glb',
+    factory: create3DPrinter,
+    disposeMaterials: true,
+    cameraPos: [2.25, 1.55, 2.55],
+    target: [0, 0.65, 0],
+    shadowScale: 2.3,
+    shadowY: 0.002,
+  },
 ];
 
 interface ViewerRuntime {
@@ -109,6 +129,7 @@ interface ViewerRuntime {
   controls: OrbitControls;
   currentObject: THREE.Object3D | null;
   currentDisposeMaterials: boolean;
+  loadToken: number;
   shadowMesh: THREE.Mesh;
   requestRender: () => void;
   setActiveModel: (preset: ModelPreset) => void;
@@ -316,6 +337,7 @@ export function ModelViewer3D({
         controls: activeControls,
         currentObject: null,
         currentDisposeMaterials: false,
+        loadToken: 0,
         shadowMesh,
         requestRender,
         resetCamera: (preset: ModelPreset) => {
@@ -327,6 +349,7 @@ export function ModelViewer3D({
           requestRender();
         },
         setActiveModel: (preset: ModelPreset) => {
+          const token = ++runtime.loadToken;
           setIsLoading(true);
           setErrorMessage(null);
           try {
@@ -350,7 +373,24 @@ export function ModelViewer3D({
             grid.position.y = preset.shadowY - 0.006;
 
             runtime.resetCamera(preset);
-            setIsLoading(false);
+
+            const readyPromise = model.userData?.ready as Promise<unknown> | undefined;
+            if (readyPromise && typeof readyPromise.then === 'function') {
+              readyPromise
+                .then(() => {
+                  if (disposed || runtime.loadToken !== token) return;
+                  requestRender();
+                  setIsLoading(false);
+                })
+                .catch((err) => {
+                  if (disposed || runtime.loadToken !== token) return;
+                  console.error('Async model load error:', err);
+                  setErrorMessage('3D модельді жүктеу кезінде қате орын алды.');
+                  setIsLoading(false);
+                });
+            } else {
+              setIsLoading(false);
+            }
           } catch (err) {
             console.error('Model load error:', err);
             setErrorMessage('3D модельді жүктеу кезінде қате орын алды.');
