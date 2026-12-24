@@ -1,39 +1,102 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
 import { LearningSections } from './components/LearningSections';
+import { LessonCompletionView } from './components/LessonCompletionView';
 import { LessonTimeline } from './components/LessonTimeline';
 import { SectionWorkspace } from './components/SectionWorkspace';
-import { getSectionById, LESSON_SECTIONS } from './data/lessonData';
+import { LESSON_SECTIONS, getNextSection, getSectionById } from './data/lessonData';
 import { useLessonProgress } from './hooks/useLessonProgress';
 import { useLessonTimer } from './hooks/useLessonTimer';
 import type { SectionId } from './types/lesson';
 
 export default function App() {
   const [activeSectionId, setActiveSectionId] = useState<SectionId>('home');
-  const activeSection = getSectionById(activeSectionId);
+  const [lessonStarted, setLessonStarted] = useState(false);
+  const [lessonCompleted, setLessonCompleted] = useState(false);
 
-  const timer = useLessonTimer(activeSectionId);
+  const activeSection = getSectionById(activeSectionId);
   const lessonProgress = useLessonProgress();
 
-  const completionPercent =
-    (lessonProgress.progress.completedSections.length / LESSON_SECTIONS.length) * 100;
-  const headerProgressPercent = Math.max(timer.lessonProgressPercent, completionPercent);
+  // Hold latest timer start/stop helpers in refs so expiry callback has no circular dependency
+  const startSectionRef = useRef<(id: SectionId) => void>(() => {});
+  const stopTimerRef = useRef<() => void>(() => {});
 
-  const handleSelectSection = useCallback((id: SectionId) => {
-    setActiveSectionId(id);
+  const handleSectionExpire = useCallback(
+    (expiredSectionId: SectionId) => {
+      lessonProgress.markSectionCompleted(expiredSectionId);
+      const nextSection = getNextSection(expiredSectionId);
+
+      if (nextSection) {
+        setActiveSectionId(nextSection.id);
+        setLessonCompleted(false);
+        startSectionRef.current(nextSection.id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        stopTimerRef.current();
+        setLessonCompleted(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [lessonProgress]
+  );
+
+  const timer = useLessonTimer({
+    activeSectionId,
+    onSectionExpire: handleSectionExpire,
+  });
+
+  startSectionRef.current = timer.startSection;
+  stopTimerRef.current = timer.stop;
+
+  const completedCount = lessonProgress.progress.completedSections.length;
+  const completionPercent = Math.round((completedCount / LESSON_SECTIONS.length) * 100);
+
+  const handleSelectSection = useCallback(
+    (id: SectionId) => {
+      setLessonStarted(true);
+      setLessonCompleted(false);
+      setActiveSectionId(id);
+      timer.startSection(id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [timer]
+  );
+
+  const handleStartLesson = useCallback(() => {
+    setLessonStarted(true);
+    setLessonCompleted(false);
+    setActiveSectionId('home');
+    timer.startSection('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [timer]);
 
-  const handleStartExploring = useCallback(() => {
-    timer.start();
-    lessonProgress.markSectionCompleted('home');
-    const target = document.getElementById('modules');
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [timer, lessonProgress]);
+  const handleCompleteLesson = useCallback(() => {
+    lessonProgress.markSectionCompleted('summary');
+    timer.stop();
+    setLessonCompleted(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [lessonProgress, timer]);
+
+  const handleViewSummaryAfterComplete = useCallback(() => {
+    setLessonCompleted(false);
+    setActiveSectionId('summary');
+    timer.stop();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [timer]);
+
+  const handleRestartLesson = useCallback(() => {
+    setLessonCompleted(false);
+    setLessonStarted(true);
+    setActiveSectionId('home');
+    timer.startSection('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [timer]);
+
+  const handleResetSectionTimer = useCallback(() => {
+    timer.resetSection(activeSectionId);
+  }, [timer, activeSectionId]);
 
   const handleJumpToTimeline = useCallback(() => {
     const target = document.getElementById('timeline');
@@ -48,29 +111,56 @@ export default function App() {
 
   const handleResetAll = useCallback(() => {
     lessonProgress.resetAllProgress();
-    timer.reset();
+    timer.stopAndResetAll();
+    setLessonStarted(false);
+    setLessonCompleted(false);
+    setActiveSectionId('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [lessonProgress, timer]);
+
+  const handleToggleTimerFromHeader = useCallback(() => {
+    if (!lessonStarted) {
+      setLessonStarted(true);
+      setLessonCompleted(false);
+      timer.startSection(activeSectionId);
+      return;
+    }
+    timer.toggle();
+  }, [lessonStarted, timer, activeSectionId]);
 
   return (
     <div className="flex min-h-screen flex-col">
       <Header
         activeSectionId={activeSectionId}
+        completedSections={lessonProgress.progress.completedSections}
         onSelectSection={handleSelectSection}
-        lessonProgressPercent={headerProgressPercent}
         activeSectionOrder={activeSection.order}
         totalSections={LESSON_SECTIONS.length}
-        remainingLessonSeconds={timer.remainingLessonSeconds}
+        remainingSectionSeconds={timer.remainingSectionSeconds}
         isTimerRunning={timer.isRunning}
-        onToggleTimer={timer.toggle}
-        onResetTimer={timer.reset}
+        hasLessonStarted={lessonStarted}
+        isLessonCompleted={lessonCompleted}
+        onToggleTimer={handleToggleTimerFromHeader}
+        onResetSectionTimer={handleResetSectionTimer}
       />
 
       <main className="flex-1">
-        {activeSectionId === 'home' ? (
+        {lessonCompleted ? (
+          <LessonCompletionView
+            completedCount={completedCount}
+            completionPercent={completionPercent}
+            totalScore={lessonProgress.totalScore}
+            maxTotalScore={lessonProgress.maxScores.total}
+            practiceCompleted={lessonProgress.progress.practice.completed}
+            onViewSummary={handleViewSummaryAfterComplete}
+            onRestartLesson={handleRestartLesson}
+          />
+        ) : !lessonStarted && activeSectionId === 'home' ? (
           <>
             <HeroSection
-              onStartExploring={handleStartExploring}
+              onStartLesson={handleStartLesson}
               onJumpToTimeline={handleJumpToTimeline}
+              hasLessonStarted={false}
             />
             <LearningSections onSelectSection={handleSelectSection} />
             <LessonTimeline
@@ -84,9 +174,12 @@ export default function App() {
             <SectionWorkspace
               section={activeSection}
               remainingSectionSeconds={timer.remainingSectionSeconds}
+              sectionTotalSeconds={timer.sectionTotalSeconds}
               isTimerRunning={timer.isRunning}
               onToggleTimer={timer.toggle}
+              onResetSectionTimer={handleResetSectionTimer}
               onSelectSection={handleSelectSection}
+              onCompleteLesson={handleCompleteLesson}
               progress={lessonProgress.progress}
               selfCheckScore={lessonProgress.selfCheckScore}
               tasksTotalScore={lessonProgress.tasksTotalScore}
@@ -99,6 +192,9 @@ export default function App() {
               onSetSelfRating={lessonProgress.setSelfRating}
               onResetAllProgress={handleResetAll}
             />
+            {activeSectionId === 'home' && (
+              <LearningSections onSelectSection={handleSelectSection} />
+            )}
             <LessonTimeline
               activeSectionId={activeSectionId}
               completedSections={lessonProgress.progress.completedSections}

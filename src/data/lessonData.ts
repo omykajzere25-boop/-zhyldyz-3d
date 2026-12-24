@@ -9,8 +9,8 @@ export const LESSON_SECTIONS: LessonSection[] = [
   {
     id: 'home',
     order: 1,
-    title: 'Кіріспе',
-    navLabel: 'Басты',
+    title: 'Бастау',
+    navLabel: 'Бастау',
     durationMinutes: 1,
     tier: 'meta',
     shortDescription: 'Сабақтың мақсатымен, 3D ортамен және оқу маршрутымен танысу.',
@@ -27,7 +27,7 @@ export const LESSON_SECTIONS: LessonSection[] = [
     id: 'modeling',
     order: 2,
     title: '3D модельдеу',
-    navLabel: '3D модель',
+    navLabel: '3D модельдеу',
     durationMinutes: 6,
     tier: 'core',
     shortDescription:
@@ -54,7 +54,7 @@ export const LESSON_SECTIONS: LessonSection[] = [
     id: 'panorama',
     order: 3,
     title: '3D панорама',
-    navLabel: 'Панорама',
+    navLabel: '3D панорама',
     durationMinutes: 6,
     tier: 'core',
     shortDescription:
@@ -81,7 +81,7 @@ export const LESSON_SECTIONS: LessonSection[] = [
     id: 'tour',
     order: 4,
     title: 'Виртуалды тур',
-    navLabel: 'Тур',
+    navLabel: 'Виртуалды тур',
     durationMinutes: 6,
     tier: 'core',
     shortDescription:
@@ -108,7 +108,7 @@ export const LESSON_SECTIONS: LessonSection[] = [
     id: 'vr-ar',
     order: 5,
     title: 'VR және AR',
-    navLabel: 'VR / AR',
+    navLabel: 'VR және AR',
     durationMinutes: 6,
     tier: 'extended',
     shortDescription:
@@ -126,7 +126,7 @@ export const LESSON_SECTIONS: LessonSection[] = [
     id: 'tasks',
     order: 6,
     title: 'Тапсырмалар',
-    navLabel: 'Тапсырма',
+    navLabel: 'Тапсырмалар',
     durationMinutes: 9,
     tier: 'extended',
     shortDescription:
@@ -144,7 +144,7 @@ export const LESSON_SECTIONS: LessonSection[] = [
     id: 'practice',
     order: 7,
     title: 'Практикалық жұмыс',
-    navLabel: 'Практика',
+    navLabel: 'Практикалық жұмыс',
     durationMinutes: 8,
     tier: 'extended',
     shortDescription:
@@ -182,6 +182,16 @@ export const EXTENDED_MODULES = LESSON_SECTIONS.filter((s) => s.tier === 'extend
 
 export function getSectionById(id: SectionId): LessonSection {
   return LESSON_SECTIONS.find((s) => s.id === id) ?? LESSON_SECTIONS[0];
+}
+
+export function getPrevSection(id: SectionId): LessonSection | null {
+  const index = LESSON_SECTIONS.findIndex((s) => s.id === id);
+  return index > 0 ? LESSON_SECTIONS[index - 1] : null;
+}
+
+export function getNextSection(id: SectionId): LessonSection | null {
+  const index = LESSON_SECTIONS.findIndex((s) => s.id === id);
+  return index >= 0 && index < LESSON_SECTIONS.length - 1 ? LESSON_SECTIONS[index + 1] : null;
 }
 
 export function getSectionOffsetMinutes(id: SectionId): number {

@@ -1,16 +1,22 @@
 import { ArrowRight } from 'lucide-react';
+import { LESSON_TOPIC } from '../data/lessonData';
 import { HeroScene } from './HeroScene';
 
 interface HeroSectionProps {
-  onStartExploring: () => void;
+  onStartLesson: () => void;
   onJumpToTimeline: () => void;
+  hasLessonStarted?: boolean;
 }
 
-export function HeroSection({ onStartExploring, onJumpToTimeline }: HeroSectionProps) {
+export function HeroSection({
+  onStartLesson,
+  onJumpToTimeline,
+  hasLessonStarted = false,
+}: HeroSectionProps) {
   return (
     <section
       id="hero"
-      className="relative overflow-hidden pt-10 pb-16 sm:pt-14 sm:pb-24 lg:pt-12 lg:pb-24"
+      className="relative overflow-hidden pt-10 pb-16 sm:pt-14 sm:pb-24 lg:pt-12 lg:pb-20"
     >
       {/* Subtle receding architectural coordinate grid */}
       <div className="spatial-grid-bg pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -26,9 +32,9 @@ export function HeroSection({ onStartExploring, onJumpToTimeline }: HeroSectionP
           Үш өлшемді әлемге қош келдің!
         </h1>
 
-        {/* Subtitle */}
-        <p className="mt-4 max-w-xl text-[16px] leading-[1.6] text-slate-600 sm:text-[17px]">
-          3D модельдеу, панорамалық көріністер және виртуалды шындық әлемін зертте
+        {/* Lesson Topic */}
+        <p className="mt-4 max-w-2xl text-[15.5px] leading-[1.6] text-slate-600 sm:text-[16.5px]">
+          {LESSON_TOPIC}
         </p>
 
         {/* Central 3D spatial visual scene */}
@@ -40,10 +46,10 @@ export function HeroSection({ onStartExploring, onJumpToTimeline }: HeroSectionP
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3 sm:mt-6">
           <button
             type="button"
-            onClick={onStartExploring}
+            onClick={onStartLesson}
             className="btn-spatial-primary group inline-flex items-center gap-2.5 rounded-2xl px-7 py-3.5 text-[15px] font-semibold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
           >
-            <span>Зерттеуді бастау</span>
+            <span>{hasLessonStarted ? 'Келесі бөлім' : 'Сабақты бастау'}</span>
             <ArrowRight className="h-4.5 w-4.5 transition-transform duration-200 group-hover:translate-x-1" />
           </button>
 
@@ -62,7 +68,7 @@ export function HeroSection({ onStartExploring, onJumpToTimeline }: HeroSectionP
           <span aria-hidden="true">·</span>
           <span>45 минут</span>
           <span aria-hidden="true">·</span>
-          <span>3 интерактивті 3D модульге дайын</span>
+          <span>3D · 360° · Тур · VR/AR</span>
         </div>
       </div>
     </section>
