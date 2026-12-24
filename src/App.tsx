@@ -6,6 +6,7 @@ import { LearningSections } from './components/LearningSections';
 import { LessonCompletionView } from './components/LessonCompletionView';
 import { LessonTimeline } from './components/LessonTimeline';
 import { SectionWorkspace } from './components/SectionWorkspace';
+import { Sidebar } from './components/Sidebar';
 import { LESSON_SECTIONS, getNextSection, getSectionById } from './data/lessonData';
 import { useLessonProgress } from './hooks/useLessonProgress';
 import { useLessonTimer } from './hooks/useLessonTimer';
@@ -15,6 +16,7 @@ export default function App() {
   const [activeSectionId, setActiveSectionId] = useState<SectionId>('home');
   const [lessonStarted, setLessonStarted] = useState(false);
   const [lessonCompleted, setLessonCompleted] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const activeSection = getSectionById(activeSectionId);
   const lessonProgress = useLessonProgress();
@@ -128,83 +130,119 @@ export default function App() {
     timer.toggle();
   }, [lessonStarted, timer, activeSectionId]);
 
+  const handleTopbarPrimaryAction = useCallback(() => {
+    if (lessonCompleted) {
+      handleRestartLesson();
+      return;
+    }
+    if (!lessonStarted) {
+      handleStartLesson();
+      return;
+    }
+    const nextSection = getNextSection(activeSectionId);
+    if (nextSection) {
+      handleSelectSection(nextSection.id);
+    } else {
+      handleCompleteLesson();
+    }
+  }, [
+    lessonCompleted,
+    lessonStarted,
+    activeSectionId,
+    handleRestartLesson,
+    handleStartLesson,
+    handleSelectSection,
+    handleCompleteLesson,
+  ]);
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header
+    <div className="min-h-screen bg-transparent text-slate-100">
+      <Sidebar
         activeSectionId={activeSectionId}
         completedSections={lessonProgress.progress.completedSections}
-        onSelectSection={handleSelectSection}
-        activeSectionOrder={activeSection.order}
-        totalSections={LESSON_SECTIONS.length}
-        remainingSectionSeconds={timer.remainingSectionSeconds}
-        isTimerRunning={timer.isRunning}
-        hasLessonStarted={lessonStarted}
         isLessonCompleted={lessonCompleted}
-        onToggleTimer={handleToggleTimerFromHeader}
-        onResetSectionTimer={handleResetSectionTimer}
+        onSelectSection={handleSelectSection}
+        onResetAll={handleResetAll}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <main className="flex-1">
-        {lessonCompleted ? (
-          <LessonCompletionView
-            completedCount={completedCount}
-            completionPercent={completionPercent}
-            totalScore={lessonProgress.totalScore}
-            maxTotalScore={lessonProgress.maxScores.total}
-            practiceCompleted={lessonProgress.progress.practice.completed}
-            onViewSummary={handleViewSummaryAfterComplete}
-            onRestartLesson={handleRestartLesson}
-          />
-        ) : !lessonStarted && activeSectionId === 'home' ? (
-          <>
-            <HeroSection
-              onStartLesson={handleStartLesson}
-              onJumpToTimeline={handleJumpToTimeline}
-              hasLessonStarted={false}
-            />
-            <LearningSections onSelectSection={handleSelectSection} />
-            <LessonTimeline
-              activeSectionId={activeSectionId}
-              completedSections={lessonProgress.progress.completedSections}
-              onSelectSection={handleSelectSection}
-            />
-          </>
-        ) : (
-          <>
-            <SectionWorkspace
-              section={activeSection}
-              remainingSectionSeconds={timer.remainingSectionSeconds}
-              sectionTotalSeconds={timer.sectionTotalSeconds}
-              isTimerRunning={timer.isRunning}
-              onToggleTimer={timer.toggle}
-              onResetSectionTimer={handleResetSectionTimer}
-              onSelectSection={handleSelectSection}
-              onCompleteLesson={handleCompleteLesson}
-              progress={lessonProgress.progress}
-              selfCheckScore={lessonProgress.selfCheckScore}
-              tasksTotalScore={lessonProgress.tasksTotalScore}
-              totalScore={lessonProgress.totalScore}
-              maxScores={lessonProgress.maxScores}
-              onToggleSectionCompleted={lessonProgress.toggleSectionCompleted}
-              onAnswerSelfCheck={lessonProgress.answerSelfCheck}
-              onSetTaskScore={lessonProgress.setTaskScore}
-              onUpdatePractice={lessonProgress.updatePractice}
-              onSetSelfRating={lessonProgress.setSelfRating}
-              onResetAllProgress={handleResetAll}
-            />
-            {activeSectionId === 'home' && (
-              <LearningSections onSelectSection={handleSelectSection} />
-            )}
-            <LessonTimeline
-              activeSectionId={activeSectionId}
-              completedSections={lessonProgress.progress.completedSections}
-              onSelectSection={handleSelectSection}
-            />
-          </>
-        )}
-      </main>
+      <div className="flex min-h-screen flex-col lg:pl-[264px]">
+        <Header
+          activeSectionId={activeSectionId}
+          hasLessonStarted={lessonStarted}
+          isLessonCompleted={lessonCompleted}
+          remainingSectionSeconds={timer.remainingSectionSeconds}
+          isTimerRunning={timer.isRunning}
+          onToggleTimer={handleToggleTimerFromHeader}
+          onResetSectionTimer={handleResetSectionTimer}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onPrimaryAction={handleTopbarPrimaryAction}
+        />
 
-      <Footer onBackToTop={handleBackToTop} />
+        <main className="flex-1">
+          {lessonCompleted ? (
+            <LessonCompletionView
+              completedCount={completedCount}
+              completionPercent={completionPercent}
+              totalScore={lessonProgress.totalScore}
+              maxTotalScore={lessonProgress.maxScores.total}
+              practiceCompleted={lessonProgress.progress.practice.completed}
+              onViewSummary={handleViewSummaryAfterComplete}
+              onRestartLesson={handleRestartLesson}
+            />
+          ) : !lessonStarted && activeSectionId === 'home' ? (
+            <>
+              <HeroSection
+                onStartLesson={handleStartLesson}
+                onJumpToTimeline={handleJumpToTimeline}
+                onSelectSection={handleSelectSection}
+                hasLessonStarted={false}
+              />
+              <LearningSections onSelectSection={handleSelectSection} />
+              <LessonTimeline
+                activeSectionId={activeSectionId}
+                completedSections={lessonProgress.progress.completedSections}
+                onSelectSection={handleSelectSection}
+              />
+            </>
+          ) : (
+            <>
+              <SectionWorkspace
+                section={activeSection}
+                remainingSectionSeconds={timer.remainingSectionSeconds}
+                sectionTotalSeconds={timer.sectionTotalSeconds}
+                isTimerRunning={timer.isRunning}
+                onToggleTimer={timer.toggle}
+                onResetSectionTimer={handleResetSectionTimer}
+                onSelectSection={handleSelectSection}
+                onCompleteLesson={handleCompleteLesson}
+                progress={lessonProgress.progress}
+                selfCheckScore={lessonProgress.selfCheckScore}
+                tasksTotalScore={lessonProgress.tasksTotalScore}
+                totalScore={lessonProgress.totalScore}
+                maxScores={lessonProgress.maxScores}
+                onToggleSectionCompleted={lessonProgress.toggleSectionCompleted}
+                onAnswerSelfCheck={lessonProgress.answerSelfCheck}
+                onSetTaskScore={lessonProgress.setTaskScore}
+                onUpdatePractice={lessonProgress.updatePractice}
+                onSetSelfRating={lessonProgress.setSelfRating}
+                onResetAllProgress={handleResetAll}
+              />
+              {activeSectionId === 'home' && (
+                <LearningSections onSelectSection={handleSelectSection} />
+              )}
+              <LessonTimeline
+                activeSectionId={activeSectionId}
+                completedSections={lessonProgress.progress.completedSections}
+                onSelectSection={handleSelectSection}
+              />
+            </>
+          )}
+        </main>
+
+        <Footer onBackToTop={handleBackToTop} />
+      </div>
     </div>
   );
 }

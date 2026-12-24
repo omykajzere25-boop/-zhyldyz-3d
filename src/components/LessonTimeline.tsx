@@ -1,4 +1,4 @@
-import { CheckCircle2 } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { LESSON_SECTIONS, TOTAL_LESSON_MINUTES, getSectionOffsetMinutes } from '../data/lessonData';
 import type { SectionId } from '../types/lesson';
 
@@ -8,114 +8,123 @@ interface LessonTimelineProps {
   onSelectSection: (id: SectionId) => void;
 }
 
-const BAR_GRADIENT: Record<string, string> = {
-  cyan: 'from-cyan-400 to-sky-500',
-  sky: 'from-sky-400 to-blue-500',
-  turquoise: 'from-teal-400 to-cyan-500',
-  violet: 'from-violet-400 to-indigo-500',
-};
-
 export function LessonTimeline({
   activeSectionId,
   completedSections,
   onSelectSection,
 }: LessonTimelineProps) {
+  const completedCount = completedSections.length;
+
   return (
     <section
       id="timeline"
-      className="mx-auto max-w-6xl scroll-mt-24 px-5 py-12 sm:px-8 sm:py-16"
+      className="mx-auto max-w-6xl scroll-mt-20 px-5 pt-4 pb-12 sm:px-8 sm:pb-16"
     >
-      <div className="glass-panel p-6 sm:p-8 lg:p-10">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="glass-panel overflow-hidden">
+        {/* Table Header */}
+        <div className="flex flex-col gap-2 border-b border-white/10 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
-            <p className="text-[13px] font-medium text-sky-700">Сабақ маршруты</p>
-            <h2 className="mt-1 text-[clamp(1.45rem,2.6vw,1.95rem)] font-bold tracking-[-0.025em] text-slate-900">
-              45 минуттық оқу құрылымы
+            <h2 className="font-display text-[18px] font-semibold tracking-[-0.015em] text-white">
+              45 минуттық сабақ жоспары
             </h2>
+            <p className="mt-0.5 text-[12.5px] text-slate-400">
+              Кез келген кезеңді басып, бірден сол бөлімге ауысуға болады.
+            </p>
           </div>
-          <p className="font-mono-tabular text-[13px] text-slate-500">
-            Өтілді: {completedSections.length}/{LESSON_SECTIONS.length} · барлығы {TOTAL_LESSON_MINUTES} мин
+
+          <p className="font-mono-tabular text-[12.5px] text-cyan-300 whitespace-nowrap">
+            Өтілді {completedCount}/{LESSON_SECTIONS.length} · Барлығы {TOTAL_LESSON_MINUTES} мин
           </p>
         </div>
 
-        {/* Proportional timeline bar (desktop) */}
-        <div className="mt-7 hidden h-3 w-full gap-1.5 overflow-hidden md:flex">
+        {/* Luminous Proportional Time Bar */}
+        <div className="flex h-1.5 w-full gap-[2px] bg-white/[0.04]">
           {LESSON_SECTIONS.map((section) => {
             const isActive = activeSectionId === section.id;
             const isDone = completedSections.includes(section.id);
             const widthPercent = (section.durationMinutes / TOTAL_LESSON_MINUTES) * 100;
             return (
-              <button
+              <div
                 key={section.id}
-                type="button"
-                onClick={() => onSelectSection(section.id)}
                 style={{ width: `${widthPercent}%` }}
-                className={`h-full rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                className={`h-full transition-colors ${
                   isActive
-                    ? `bg-gradient-to-r ${BAR_GRADIENT[section.accentKey]} opacity-100`
+                    ? 'bg-gradient-to-r from-violet-400 to-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.6)]'
                     : isDone
-                      ? 'bg-emerald-400/85 hover:bg-emerald-500/90'
-                      : 'bg-sky-200/65 hover:bg-sky-300/80'
+                      ? 'bg-emerald-400'
+                      : 'bg-white/15'
                 }`}
-                title={`${section.title} — ${section.durationMinutes} мин${isDone ? ' (өтілді)' : ''}`}
-                aria-label={`${section.title}, ${section.durationMinutes} минут`}
+                title={`${section.title} — ${section.durationMinutes} мин`}
               />
             );
           })}
         </div>
 
-        {/* Structured list of all 8 timed stages */}
-        <div className="mt-7 grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
-          {LESSON_SECTIONS.map((section) => {
-            const isActive = activeSectionId === section.id;
-            const isDone = completedSections.includes(section.id);
-            const startMin = getSectionOffsetMinutes(section.id);
-            const endMin = startMin + section.durationMinutes;
+        {/* Dark Glass Curriculum Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] border-collapse text-left text-[13.5px]">
+            <thead>
+              <tr className="border-b border-white/10 bg-white/[0.03] text-[11.5px] font-medium text-slate-400">
+                <th className="py-3 pl-5 pr-3 sm:pl-6 w-14">№</th>
+                <th className="py-3 px-3">Кезең</th>
+                <th className="py-3 px-3 hidden md:table-cell">Сипаттама</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Аралық</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Уақыты</th>
+                <th className="py-3 pl-3 pr-5 sm:pr-6 text-right whitespace-nowrap">Күйі</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06]">
+              {LESSON_SECTIONS.map((section) => {
+                const isActive = activeSectionId === section.id;
+                const isDone = completedSections.includes(section.id);
+                const startMin = getSectionOffsetMinutes(section.id);
+                const endMin = startMin + section.durationMinutes;
 
-            return (
-              <button
-                key={section.id}
-                type="button"
-                onClick={() => onSelectSection(section.id)}
-                className={`group flex flex-col justify-between rounded-[16px] px-4 py-3.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
-                  isActive
-                    ? 'border border-sky-200/85 bg-sky-50/90'
-                    : isDone
-                      ? 'border border-emerald-200/70 bg-emerald-50/45 hover:bg-emerald-50/75'
-                      : 'border border-transparent hover:border-slate-200/65 hover:bg-white/75'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 text-[12px]">
-                  <span className="font-mono-tabular text-slate-400">
-                    {String(section.order).padStart(2, '0')} · {startMin}–{endMin} мин
-                  </span>
-                  <span
-                    className={`font-mono-tabular inline-flex items-center gap-1 font-medium ${
-                      isDone
-                        ? 'text-emerald-700'
-                        : isActive
-                          ? 'text-sky-700'
-                          : 'text-slate-600'
+                return (
+                  <tr
+                    key={section.id}
+                    onClick={() => onSelectSection(section.id)}
+                    className={`group cursor-pointer transition-colors ${
+                      isActive
+                        ? 'bg-violet-500/15 hover:bg-violet-500/20'
+                        : 'hover:bg-white/[0.05]'
                     }`}
                   >
-                    {isDone && <CheckCircle2 className="h-3.5 w-3.5" />}
-                    <span>{section.durationMinutes} мин</span>
-                  </span>
-                </div>
-                <span
-                  className={`mt-1.5 font-display text-[15px] font-semibold transition-colors ${
-                    isActive
-                      ? 'text-sky-900'
-                      : isDone
-                        ? 'text-emerald-900'
-                        : 'text-slate-800 group-hover:text-sky-800'
-                  }`}
-                >
-                  {section.title}
-                </span>
-              </button>
-            );
-          })}
+                    <td className="py-3.5 pl-5 pr-3 font-mono-tabular text-[12.5px] text-slate-400 sm:pl-6">
+                      {String(section.order).padStart(2, '0')}
+                    </td>
+                    <td className="py-3.5 px-3 font-semibold text-white whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5">
+                        {section.title}
+                        <ChevronRight className="h-3.5 w-3.5 text-cyan-300 opacity-0 transition-opacity group-hover:opacity-100" />
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-3 text-[13px] text-slate-400 hidden md:table-cell max-w-xs truncate">
+                      {section.shortDescription}
+                    </td>
+                    <td className="py-3.5 px-3 text-right font-mono-tabular text-[12.5px] text-slate-400 whitespace-nowrap">
+                      {startMin}–{endMin} мин
+                    </td>
+                    <td className="py-3.5 px-3 text-right font-mono-tabular text-[13px] font-medium text-slate-200 whitespace-nowrap">
+                      {section.durationMinutes} мин
+                    </td>
+                    <td className="py-3.5 pl-3 pr-5 text-right text-[12.5px] whitespace-nowrap sm:pr-6">
+                      {isDone ? (
+                        <span className="inline-flex items-center gap-1 font-medium text-emerald-300">
+                          <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                          <span>Өтілді</span>
+                        </span>
+                      ) : isActive ? (
+                        <span className="font-semibold text-cyan-300">Белсенді</span>
+                      ) : (
+                        <span className="text-slate-500">Алда</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
