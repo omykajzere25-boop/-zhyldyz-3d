@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D LAB — фигуры</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#eaf6fc}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<body><script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// 3D LAB — фигуры. Origin: центр основания, высота 1.
+
+const glass = new THREE.MeshPhysicalMaterial({
+  color: 0x9fd8f0, roughness: 0.08, metalness: 0.1, clearcoat: 1,
+  transparent: true, opacity: 0.55, depthWrite: false
+});
+const edge = new THREE.LineBasicMaterial({ color: 0x14b8a6 });
+
+function build(name, geometry) {
+  geometry.translate(0, 0.5, 0);
+  const mesh = new THREE.Mesh(geometry, glass);
+  mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 30), edge));
+  mesh.name = name;
+  return mesh;
+}
+
+const createCube = () => build('cube', new THREE.BoxGeometry(1, 1, 1));
+const createSphere = () => {
+  const s = build('sphere', new THREE.SphereGeometry(0.5, 48, 32));
+  // у сферы нет рёбер: добавляем экватор и меридиан
+  const pts = new THREE.EllipseCurve(0, 0, 0.502, 0.502).getPoints(64);
+  const ring = new THREE.BufferGeometry().setFromPoints(pts);
+  const equator = new THREE.LineLoop(ring, edge);
+  equator.rotation.x = Math.PI / 2;
+  const meridian = new THREE.LineLoop(ring, edge);
+  equator.position.y = meridian.position.y = 0.5;
+  s.add(equator, meridian);
+  return s;
+};
+const createCylinder = () => build('cylinder', new THREE.CylinderGeometry(0.5, 0.5, 1, 48));
+const createCone = () => build('cone', new THREE.ConeGeometry(0.5, 1, 48));
+
+function createShapes() {
+  const group = new THREE.Group();
+  [createCube, createSphere, createCylinder, createCone].forEach((make, i) => {
+    const m = make();
+    m.position.x = (i - 1.5) * 1.5;
+    group.add(m);
+  });
+  return group;
+}
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeaf6fc);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8fbfd6, 2));
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.position.set(-3, 5, 4);
+scene.add(sun, createShapes());
+
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+camera.position.set(0, 2.5, 7);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.5, 0);
+controls.update();
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  // на узком экране расширяем обзор, чтобы все фигуры помещались
+  camera.zoom = Math.min(1, camera.aspect / 1.4);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+</script></body></html>

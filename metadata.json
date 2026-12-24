@@ -1,0 +1,6 @@
+{
+  "name": "3D LAB",
+  "description": "Үш өлшемді әлемді зерттеу зертханасы — 11-сыныпқа арналған интерактивті білім беру платформасы.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
